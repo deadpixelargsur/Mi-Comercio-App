@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Mi comercio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mu:#6b7480;--ln:#e2e5ea;--ac:#0f766e;--ac2:#fff;--bad:#b91c1c;--ok:#15803d;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#111418;--card:#1b2026;--tx:#e8ebef;--mu:#9aa4b0;--ln:#2b323a;--ac:#2dd4bf;--ac2:#06231f;--bad:#f87171;--ok:#4ade80;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+header{position:sticky;top:0;z-index:9;background:var(--card);border-bottom:1px solid var(--ln);padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;display:flex;align-items:center;gap:8px}
+header div{flex:1;min-width:0}header b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+small,.mu{color:var(--mu);font-size:13px}
+main{max-width:720px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--ln)}.row:last-child{border:0}
+.row>span{min-width:0}
+input,select{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:11px;margin:4px 0 10px}
+label{font-size:13px;color:var(--mu)}
+button{font:inherit;border:1px solid var(--ln);background:var(--card);color:var(--tx);border-radius:10px;padding:10px 14px;cursor:pointer;min-height:44px}
+button.p{background:var(--ac);color:var(--ac2);border-color:var(--ac);font-weight:600}
+button.d{color:var(--bad)}button.w{width:100%}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}.chips button{padding:8px 12px;min-height:40px}.chips .on{background:var(--ac);color:var(--ac2);border-color:var(--ac)}
+.qty{display:flex;align-items:center;gap:8px}.qty button{padding:0;width:40px;min-height:40px}
+.badge{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--ac);color:var(--ac2);font-weight:600}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom,0px);z-index:9}
+nav button{flex:1;border:0;border-radius:0;min-height:58px;background:none;color:var(--mu);font-size:13px}nav .on{color:var(--ac);font-weight:700}
+.big{font-size:26px;font-weight:700}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.msg{padding:10px 12px;border-radius:10px;background:var(--card);border:1px solid var(--ac);margin-bottom:12px}
+.code{font:700 30px ui-monospace,monospace;letter-spacing:4px;text-align:center;padding:10px}
+</style></head><body><div id="app"></div>
+<script src="config.js"></script>
+<script src="drive.js"></script>
+<script src="app.js"></script>
+</body></html>
