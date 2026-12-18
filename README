@@ -38,7 +38,7 @@ El objetivo desde el primer día fue crear algo:
 
 - La aplicación utiliza el permiso `drive.file`, lo que significa que **solo puede acceder al archivo que ella misma creó o que el usuario eligió**; no puede ver el resto de los archivos de tu Drive.
 - Si el dueño cambia o pierde el teléfono, simplemente inicia sesión con la misma cuenta en otro dispositivo y recupera toda la información.
-- Podés leer más detalles en la [Política de Privacidad](https://deadpixelargsur.github.io/Mi-Comercio-App/privacidad.html).
+- Podés leer más detalles en la [Política de Privacidad](https://deadpixelargsur.github.io/Mi-Comercio-App/politicas.html).
 
 ---
 
