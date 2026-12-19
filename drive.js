@@ -1,6 +1,5 @@
 /* Mi Comercio · inicio de sesión con Google + base de datos en Google Drive.
-   Cada dueño guarda sus datos en SU Drive (archivo mi-comercio-datos.json).
-   Cada cambio se guarda al instante (lee, fusiona y escribe) y se consulta cada 15 s. */
+   Respuesta inmediata en memoria/caché + escritura rápida en Drive y consulta cada 5 s. */
 (function () {
 'use strict';
 const C = window.CONFIG || {};
@@ -112,7 +111,7 @@ async function pick() {
   });
 }
 
-/* ---------- Fusión de cambios (varios dispositivos a la vez) ---------- */
+/* ---------- Fusión de cambios ---------- */
 function merge(a, b) {
   const o = {};
   for (const c of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) {
@@ -131,7 +130,7 @@ function prune(d) {
   return d;
 }
 
-/* ---------- Sincronización ---------- */
+/* ---------- Sincronización rápida ---------- */
 const ckey = () => 'mc_cache_' + fid;
 const saveCache = () => ls.set(ckey(), JSON.stringify(D));
 const notify = () => subs.forEach(f => { try { f(); } catch (e) { console.error(e); } });
@@ -143,7 +142,7 @@ function fail(e) {
 }
 function changed() {
   dirty = true; ls.set('mc_dirty_' + fid, '1'); saveCache(); notify(); onStatus('Guardando…');
-  clearTimeout(ft); ft = setTimeout(flush, 350);
+  clearTimeout(ft); ft = setTimeout(flush, 60);
 }
 async function flush() {
   if (!fid) return;
@@ -155,7 +154,7 @@ async function flush() {
   } catch (e) {
     if (!fail(e)) {
       onStatus(/popup|interaction|access_denied/.test(e.message) ? 'Toca aquí para reconectar con Google' : 'Sin conexión · se reintentará');
-      clearTimeout(ft); ft = setTimeout(flush, 15000);
+      clearTimeout(ft); ft = setTimeout(flush, 8000);
     }
   } finally { busy = false; if (again) { again = false; flush(); } }
 }
@@ -174,14 +173,14 @@ async function open(id) {
     const remote = await readFile();
     D = prune(merge(D, remote)); ver = await metaVer(); saveCache();
     dirty = ls.get('mc_dirty_' + fid) === '1';
-    pt = setInterval(() => pull(), 15000);
+    pt = setInterval(() => pull(), 5000);
     notify(); onStatus('Sincronizado');
     if (dirty) flush();
   } catch (e) { stop(); throw e; }
 }
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
 
-/* ---------- Interfaz de base de datos (documentos y colecciones) ---------- */
+/* ---------- Interfaz de base de datos ---------- */
 const strip = r => { const x = { ...r }; delete x._u; delete x._d; return x; };
 const docSnap = (id, r) => ({ id, exists: !!r && !r._d, data: () => (r && !r._d ? strip(r) : undefined) });
 const snapOf = c => ({ docs: Object.entries(D[c] || {}).filter(e => !e[1]._d).map(e => docSnap(e[0], e[1])) });
