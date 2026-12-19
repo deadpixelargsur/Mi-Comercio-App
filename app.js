@@ -1,4 +1,4 @@
-/* Mi Comercio · interfaz v3 */
+/* Mi Comercio · interfaz v4 */
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'$ '+Math.round(n||0).toLocaleString('es-AR');
 const PAY=['Efectivo','Tarjeta','Transferencia'];
@@ -49,8 +49,8 @@ const monthLabel=ym=>{const[y,m]=ym.split('-').map(Number);return `${MONTHS[m-1]
 const S={
   boot:false,user:null,open:false,loading:false,setup:false,shop:undefined,ready:false,
   items:[],sales:[],expenses:[],staff:[],
-  tab:'ventas',per:'dia',refDate:todayStr(),selMonth:curMonthStr(),selWeek:'',
-  empFilter:'',empDate:todayStr(),
+  tab:'ventas',per:'dia',lastDay:todayStr(),refDate:todayStr(),refPinned:false,
+  selMonth:curMonthStr(),selWeek:'',empFilter:'',empDate:todayStr(),
   theme:'auto',cart:{},sl:[],svcId:'',pay:'Efectivo',payer:'',q:'',
   discOn:false,discPct:0,
   edit:null,fk:null,editSale:null,msg:'',sync:''
@@ -68,7 +68,7 @@ const applyTheme=t=>{
 };
 const cycleTheme=()=>{
   const next=S.theme==='auto'?'light':S.theme==='light'?'dark':'auto';
-  applyTheme(next);draw();
+  applyTheme(next);draw(true);
 };
 const themeLabel=()=>S.theme==='light'?'Claro':S.theme==='dark'?'Oscuro':'Auto';
 
@@ -94,16 +94,30 @@ const periodRange=()=>{
   return[new Date(y,m-1,1,0,0,0,0).getTime(),new Date(y,m,0,23,59,59,999).getTime()];
 };
 
+function checkDayRollover(){
+  const nowDay=todayStr();
+  if(nowDay!==S.lastDay){
+    const prevDay=S.lastDay;
+    S.lastDay=nowDay;
+    if(!S.refPinned||S.refDate===prevDay)S.refDate=nowDay;
+    if(S.empDate===prevDay)S.empDate=nowDay;
+    if(S.selMonth===prevDay.slice(0,7))S.selMonth=nowDay.slice(0,7);
+    draw(true);
+  }
+}
+
 /* ---------- arranque ---------- */
 (async()=>{
   applyTheme(ls.get('mc_theme')||'auto');
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-  if(!window.CONFIG||!CONFIG.CLIENT_ID){S.boot=true;S.nocfg=true;return draw()}
-  draw();
-  Drive.setHandlers(s=>{S.sync=s;const e=$('#sync');if(e)e.textContent=s},()=>{unsub();S.open=false;S.shop=undefined;S.msg='Ya no tienes acceso a este comercio.';draw()});
+  setInterval(checkDayRollover,30000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkDayRollover()});
+  if(!window.CONFIG||!CONFIG.CLIENT_ID){S.boot=true;S.nocfg=true;return draw(true)}
+  draw(true);
+  Drive.setHandlers(s=>{S.sync=s;const e=$('#sync');if(e)e.textContent=s},()=>{unsub();S.open=false;S.shop=undefined;S.msg='Ya no tienes acceso a este comercio.';draw(true)});
   try{S.user=await Drive.resume();const f=ls.get('mc_file');if(S.user&&f)await run(()=>openFile(f))}
   catch(e){S.msg='No se pudo cargar Google. Revisa tu conexión.'}
-  S.boot=true;draw();
+  S.boot=true;draw(true);
 })();
 
 function draw(force){
@@ -225,7 +239,7 @@ function ventas(){
             <div><label>Costo (materiales/repuestos)</label><input id="sc" type="number" inputmode="decimal" value="${defCost}" placeholder="0"></div>
             <div><label>Precio final (al cliente)</label><input id="sp" type="number" inputmode="decimal" value="${defPrice}" placeholder="0"></div>
           </div>
-          <button class="w" onclick="addSvcUnified()">Agregar servicio a la venta</button>
+          <button class="p w" onclick="addSvcUnified()">Agregar servicio a la venta</button>
         `:`<p class="mu">No hay servicios cargados. Puedes agregar uno en Stock o ingresar el monto directo.</p>`}
         ${S.sl.map((x,k)=>`<div class="row"><span>${esc(x.n)}<br><small>Servicio · costo ${money(x.c)}</small></span><span><b>${money(x.p)}</b> <button class="d sm" onclick="S.sl.splice(${k},1);draw(true)">✕</button></span></div>`).join('')}
       </div>
@@ -340,7 +354,8 @@ ${sv?`
 }
 function ed(id){S.edit=id;S.fk=null;draw(true)}
 async function saveItem(){
-  const old=S.items.find(x=>x.id===S.edit);
+  const isNew=S.edit==='new';
+  const old=isNew?null:S.items.find(x=>x.id===S.edit);
   const kind=$('#fk')?$('#fk').value:(old?.kind||(svc()&&S.shop.type!=='Otro'?'servicio':'producto'));
   const n=$('#fn').value.trim();
   if(!n){S.msg='Completa el nombre';return draw(true)}
@@ -358,7 +373,7 @@ async function saveItem(){
   if(kind==='producto'){const q=parseInt($('#fq')?.value);if(!isNaN(q))d.qty=q}
   S.edit=null;S.fk=null;S.msg='Guardado ✔';
   try{
-    await(S.edit==='new'?Drive.db.collection('items').doc():Drive.db.doc('items/'+(old?old.id:Drive.db.collection('items').doc().id))).set(d);
+    await(isNew?Drive.db.collection('items').doc():Drive.db.doc('items/'+old.id)).set(d);
     Drive.flushNow();
   }catch(e){S.msg='No se pudo guardar'}
   draw(true);
@@ -376,7 +391,7 @@ function balance(){
   const t=L.reduce((a,x)=>a+x.amount,0);
   const c=L.reduce((a,x)=>a+(x.cost||0),0);
   const eg=E.reduce((a,x)=>a+(x.amount||0),0);
-  const net=t-c-eg;
+  const gross=t-c-eg;
 
   const sellers=[...new Set([...S.staff.map(x=>x.name),...S.sales.map(x=>x.seller)].filter(Boolean))];
   const empSel=S.empFilter||sellers[0]||'';
@@ -391,7 +406,7 @@ function balance(){
       <div class="grid">
         <div><label>Monto total</label><input id="esAmt" type="number" inputmode="decimal" value="${s.amount}"></div>
         <div><label>Costo total</label><input id="esCost" type="number" inputmode="decimal" value="${s.cost||0}"></div>
-        <div><label>Medio de pago</label><select id="esPay" onchange="S.editSale.pay=this.value;draw(true)">${PAY.map(p=>`<option ${s.pay===p?'selected':''}>${p}</option>`).join('')}</select></div>
+        <div><label>Medio de pago</label><select id="esPay" onchange="syncEditSaleInputs();S.editSale.pay=this.value;draw(true)">${PAY.map(p=>`<option ${s.pay===p?'selected':''}>${p}</option>`).join('')}</select></div>
         <div><label>Vendedor</label><input id="esSeller" value="${esc(s.seller||'')}"></div>
       </div>
       ${s.pay==='Transferencia'?`<label>Nombre de quien transfiere (opcional)</label><input id="esPayer" value="${esc(s.payer||'')}" placeholder="Nombre">`:''}
@@ -399,13 +414,12 @@ function balance(){
       <div id="esItems">${items.map((it,idx)=>`
         <div class="item-edit">
           <input value="${esc(it.n||'')}" oninput="S.editSale.items[${idx}].n=this.value" placeholder="Nombre">
-          <input type="number" value="${it.q||1}" oninput="S.editSale.items[${idx}].q=parseFloat(this.value)||1;recalcEditSale()" placeholder="Cant">
+          <input type="number" value="${it.q||1}" oninput="S.editSale.items[${idx}].q=parseFloat(this.value)||0;recalcEditSale()" placeholder="Cant">
           <input type="number" value="${it.p||0}" oninput="S.editSale.items[${idx}].p=parseFloat(this.value)||0;recalcEditSale()" placeholder="Precio">
           <input type="number" value="${it.c||0}" oninput="S.editSale.items[${idx}].c=parseFloat(this.value)||0;recalcEditSale()" placeholder="Costo">
-          <button class="d sm" onclick="S.editSale.items.splice(${idx},1);recalcEditSale();draw(true)">✕</button>
+          <button class="d sm" onclick="removeEditSaleItem(${idx})">✕</button>
         </div>`).join('')||'<p class="mu">Sin ítems detallados.</p>'}
-      </div>
-      <button class="sm" style="margin-bottom:10px" onclick="S.editSale.items.push({id:'man_'+Date.now(),n:'',q:1,p:0,c:0,k:'producto'});draw(true)">+ Agregar ítem a la venta</button>
+      <button class="sm" style="margin-bottom:10px" onclick="syncEditSaleInputs();S.editSale.items.push({id:'man_'+Date.now(),n:'',q:1,p:0,c:0,k:'producto'});draw(true)">+ Agregar ítem a la venta</button>
       <div class="grid"><button onclick="S.editSale=null;draw(true)">Cancelar</button><button class="p" onclick="saveSaleEdit()">Guardar cambios</button></div>
     </div>`;
   })():'';
@@ -417,7 +431,7 @@ function balance(){
     </div>
     ${S.per==='dia'?`
       <label>Seleccionar fecha</label>
-      <input type="date" value="${esc(S.refDate)}" onchange="S.refDate=this.value||todayStr();S.empDate=S.refDate;draw(true)">
+      <input type="date" value="${esc(S.refDate)}" onchange="S.refDate=this.value||todayStr();S.refPinned=S.refDate!==todayStr();S.empDate=S.refDate;draw(true)">
     `:S.per==='mes'?`
       <label>Seleccionar mes</label>
       <select onchange="S.selMonth=this.value;draw(true)">${months.map(m=>`<option value="${m}" ${m===S.selMonth?'selected':''}>${monthLabel(m)}</option>`).join('')}</select>
@@ -432,7 +446,7 @@ function balance(){
   <div class="kpis">
     <div class="card"><small>Ventas</small><div class="big">${money(t)}</div><small>${L.length} operaciones</small></div>
     <div class="card"><small>Egresos</small><div class="big" style="color:var(--bad)">${money(eg)}</div><small>${E.length} registros</small></div>
-    <div class="card"><small>Ganancia neta (ventas − costos − egresos)</small><div class="big" style="color:${net>=0?'var(--ok)':'var(--bad)'}">${money(net)}</div><small>Costos: ${money(c)}</small></div>
+    <div class="card"><small>Ganancia Bruta</small><div class="big" style="color:${gross>=0?'var(--ok)':'var(--bad)'}">${money(gross)}</div><small>Costos: ${money(c)}</small></div>
   </div>
 
   <div class="layout bal">
@@ -495,13 +509,27 @@ function startEditSale(id){
   const s=S.sales.find(x=>x.id===id);
   if(s){S.editSale={...s,items:(s.items||[]).map(i=>({...i}))};draw(true)}
 }
+function syncEditSaleInputs(){
+  if(!S.editSale)return;
+  const seller=$('#esSeller');if(seller)S.editSale.seller=seller.value;
+  const payer=$('#esPayer');if(payer)S.editSale.payer=payer.value;
+}
 function recalcEditSale(){
   if(!S.editSale)return;
-  const sum=S.editSale.items.reduce((a,i)=>a+(parseFloat(i.p)||0)*(parseFloat(i.q)||1),0);
-  const cost=S.editSale.items.reduce((a,i)=>a+(parseFloat(i.c)||0)*(parseFloat(i.q)||1),0);
+  const sum=S.editSale.items.reduce((a,i)=>a+(parseFloat(i.p)||0)*(parseFloat(i.q)||0),0);
+  const cost=S.editSale.items.reduce((a,i)=>a+(parseFloat(i.c)||0)*(parseFloat(i.q)||0),0);
+  S.editSale.amount=Math.round(sum);
+  S.editSale.cost=Math.round(cost);
   const aEl=$('#esAmt'),cEl=$('#esCost');
-  if(aEl)aEl.value=Math.round(sum);
-  if(cEl)cEl.value=Math.round(cost);
+  if(aEl)aEl.value=S.editSale.amount;
+  if(cEl)cEl.value=S.editSale.cost;
+}
+function removeEditSaleItem(idx){
+  if(!S.editSale)return;
+  syncEditSaleInputs();
+  S.editSale.items.splice(idx,1);
+  recalcEditSale();
+  draw(true);
 }
 async function saveSaleEdit(){
   const s=S.editSale;if(!s)return;
